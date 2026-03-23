@@ -8,7 +8,8 @@ use std::path::PathBuf;
 pub fn get_db_path(app_handle: &tauri::AppHandle) -> Result<PathBuf> {
     let data_dir = app_handle.path().app_data_dir().context("Failed to get app data directory")?;
     fs::create_dir_all(&data_dir).context("Failed to create data directory")?;
-    Ok(data_dir.join("goals.db"))
+    let db_file = if cfg!(debug_assertions) { "debug.sqlite" } else { "data.sqlite" };
+    Ok(data_dir.join(db_file))
 }
 
 pub fn get_conn(app_handle: &tauri::AppHandle) -> Result<Connection> {
