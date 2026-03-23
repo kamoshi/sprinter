@@ -47,3 +47,7 @@ The dev build uses a separate `debug.sqlite` database so it won't touch your rea
 - **Backend** — Rust, Tauri 2
 - **Database** — SQLite via rusqlite (bundled), WAL mode, automatic migrations
 - **AI** — Ollama via ollama-rs, streamed responses rendered from Markdown via comrak
+
+## License
+
+GPL 2.0 or later
