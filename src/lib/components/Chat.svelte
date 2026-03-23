@@ -134,8 +134,8 @@
   }
 
   .status-banner {
-    background-color: #3d3d3d;
-    color: #cccccc;
+    background-color: #3a1a1a;
+    color: #f48771;
     padding: 10px 20px;
     text-align: center;
     font-size: 0.9rem;
@@ -157,7 +157,7 @@
     align-items: center;
     height: 100%;
     color: #888888;
-    font-style: italic;
+    font-size: 0.9rem;
   }
 
   .message-row {
@@ -187,10 +187,10 @@
   }
 
   .message-bubble.assistant {
-    background-color: #2d2d2d;
+    background-color: #252526;
     color: #cccccc;
     border-bottom-left-radius: 2px;
-    border: 1px solid #3d3d3d;
+    border: 1px solid #333333;
   }
 
   .message-role {
@@ -221,12 +221,12 @@
     color: #cccccc;
     border: 1px solid #444444;
     padding: 12px;
-    border-radius: 6px;
+    border-radius: 4px;
     font-size: 0.95rem;
     font-family: inherit;
     resize: none;
     outline: none;
-    transition: border-color 0.2s;
+    transition: border-color 0.15s;
   }
 
   textarea:focus {
@@ -244,13 +244,14 @@
     border: none;
     width: 44px;
     height: 44px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     display: flex;
     justify-content: center;
     align-items: center;
-    transition: background-color 0.2s;
+    transition: background-color 0.15s;
     flex-shrink: 0;
+    font-family: inherit;
   }
 
   .send-btn:hover:not(:disabled) {

@@ -134,6 +134,7 @@
     font-size: 0.9rem;
     outline: none;
     cursor: pointer;
+    color-scheme: dark;
   }
 
   select:focus {
@@ -153,7 +154,9 @@
     border-radius: 4px;
     cursor: pointer;
     font-weight: 500;
-    transition: background-color 0.2s;
+    font-family: inherit;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
   }
 
   .save-btn:hover:not(:disabled) {
@@ -172,7 +175,7 @@
   }
 
   .loading {
-    color: #aaaaaa;
+    color: #888888;
   }
 
   .status-message {
