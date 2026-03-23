@@ -3,6 +3,7 @@
   import Goals from '$lib/components/Goals.svelte';
   import Chat from '$lib/components/Chat.svelte';
   import Config from '$lib/components/Config.svelte';
+  import Journal from '$lib/components/Journal.svelte';
 
   let activeTab = $state('Goals');
 </script>
@@ -14,6 +15,8 @@
       <Goals />
     {:else if activeTab === 'Chat'}
       <Chat />
+    {:else if activeTab === 'Journal'}
+      <Journal />
     {:else if activeTab === 'Config'}
       <Config />
     {/if}

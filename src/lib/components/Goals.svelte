@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
+  import { invoke, Channel } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
 
   type Sprint = {
@@ -49,6 +49,9 @@
   let isWrapping = $state(false);
   let wrapReport = $state("");
 
+  // Rendered HTML from LLM (justifications, report)
+  let justificationHtml = $state("");
+
   async function loadStatus() {
     isLoading = true;
     try {
@@ -81,9 +84,15 @@
     if (!confirm("Wrap up the current sprint? This will finalize all goals and generate a report.")) return;
     isWrapping = true;
     wrapReport = "";
+
+    const onChunk = new Channel<string>();
+    onChunk.onmessage = (chunk: string) => {
+      wrapReport += chunk;
+    };
+
     try {
-      const result: { sprint_id: number; report: string } = await invoke("sprint_wrap");
-      wrapReport = result.report;
+      const result: { sprint_id: number; report: string } = await invoke("sprint_wrap", { onChunk });
+      wrapReport = result.report; // swap raw streamed text for rendered HTML
       showSuccess("Sprint wrapped!");
       await loadStatus();
     } catch (error) {
@@ -103,7 +112,8 @@
           days: newDays,
           stake: newStake,
         });
-      showSuccess(`Goal added (ID #${result.goal_id}). Vetter: ${result.justification}. New balance: ${result.new_balance} pts.`);
+      showSuccess(`Goal added (ID #${result.goal_id}). New balance: ${result.new_balance} pts.`);
+      justificationHtml = result.justification;
       newDescription = "";
       newDays = 7;
       newStake = 10;
@@ -132,7 +142,8 @@
 
       const label = verdictLabel[result.verdict] ?? result.verdict;
       const payoutText = result.payout != null ? ` Payout: +${result.payout} pts.` : "";
-      showSuccess(`${label}: ${result.justification}${payoutText} Balance: ${result.new_balance} pts.`);
+      showSuccess(`${label}.${payoutText} Balance: ${result.new_balance} pts.`);
+      justificationHtml = result.justification;
       submittingGoalId = null;
       evidenceText = "";
       await loadStatus();
@@ -293,10 +304,20 @@
     </div>
   {/if}
 
+  {#if justificationHtml}
+    <div class="card md">
+      {@html justificationHtml}
+    </div>
+  {/if}
+
   {#if wrapReport}
-    <div class="report card">
+    <div class="report card {isWrapping ? '' : 'md'}">
       <h3>Sprint Report</h3>
-      <pre>{wrapReport}</pre>
+      {#if isWrapping}
+        <pre class="streaming">{wrapReport}</pre>
+      {:else}
+        {@html wrapReport}
+      {/if}
     </div>
   {/if}
 </div>
@@ -574,11 +595,84 @@
   }
   .dismiss:hover { opacity: 1; }
 
-  .report pre {
+  .streaming {
     color: #cccccc;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     white-space: pre-wrap;
     margin: 0;
-    line-height: 1.5;
+    line-height: 1.6;
+    font-family: inherit;
   }
+
+  .md :global(p) { margin: 0.4em 0; color: #cccccc; }
+  .md :global(p:first-child) { margin-top: 0; }
+  .md :global(p:last-child) { margin-bottom: 0; }
+  .md :global(h1),
+  .md :global(h2),
+  .md :global(h3),
+  .md :global(h4) {
+    margin: 0.7em 0 0.3em;
+    font-weight: 600;
+    color: #ffffff;
+    line-height: 1.3;
+  }
+  .md :global(h1) { font-size: 1.1rem; }
+  .md :global(h2) { font-size: 1rem; }
+  .md :global(h3),
+  .md :global(h4) { font-size: 0.95rem; }
+  .md :global(ul),
+  .md :global(ol) {
+    margin: 0.4em 0;
+    padding-left: 1.4em;
+    color: #cccccc;
+  }
+  .md :global(li) { margin: 0.2em 0; }
+  .md :global(code) {
+    background-color: #1e1e1e;
+    border-radius: 3px;
+    padding: 0.1em 0.35em;
+    font-family: 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 0.875em;
+    color: #ce9178;
+  }
+  .md :global(pre) {
+    background-color: #1e1e1e;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    margin: 0.5em 0;
+  }
+  .md :global(pre code) {
+    background: none;
+    padding: 0;
+    color: #cccccc;
+  }
+  .md :global(blockquote) {
+    border-left: 3px solid #444444;
+    margin: 0.5em 0;
+    padding: 0.2em 0.8em;
+    color: #aaaaaa;
+  }
+  .md :global(a) { color: #4fc3f7; text-decoration: none; }
+  .md :global(a:hover) { text-decoration: underline; }
+  .md :global(hr) {
+    border: none;
+    border-top: 1px solid #333333;
+    margin: 0.8em 0;
+  }
+  .md :global(strong) { color: #ffffff; font-weight: 600; }
+  .md :global(table) {
+    border-collapse: collapse;
+    font-size: 0.875em;
+    margin: 0.5em 0;
+    width: 100%;
+  }
+  .md :global(th),
+  .md :global(td) {
+    border: 1px solid #444444;
+    padding: 5px 10px;
+    color: #cccccc;
+  }
+  .md :global(th) { background-color: #1e1e1e; color: #ffffff; }
 </style>

@@ -1,6 +1,8 @@
 use anyhow::Result;
 use crate::models::Goal;
 use ollama_rs::{generation::completion::request::GenerationRequest, Ollama};
+use tauri::ipc::Channel;
+use tokio_stream::StreamExt;
 
 pub async fn generate(
     app_handle: &tauri::AppHandle,
@@ -9,7 +11,8 @@ pub async fn generate(
     points_before: i64,
     points_after: i64,
     goals: &[Goal],
-    journal_entries: Vec<(String, String)>
+    journal_entries: Vec<(String, String)>,
+    on_chunk: Channel<String>,
 ) -> Result<String> {
     let delta = points_after - points_before;
     
@@ -53,7 +56,20 @@ pub async fn generate(
 
     let model = crate::db::get_model(app_handle)?;
     let ollama = Ollama::default();
-    let res = ollama.generate(GenerationRequest::new(model, system_prompt)).await?;
-    
-    Ok(res.response)
+    let mut stream = ollama.generate_stream(GenerationRequest::new(model, system_prompt)).await?;
+
+    let mut full_response = String::new();
+    while let Some(res) = stream.next().await {
+        match res {
+            Ok(responses) => {
+                for resp in responses {
+                    full_response.push_str(&resp.response);
+                    let _ = on_chunk.send(resp.response);
+                }
+            }
+            Err(_) => return Err(anyhow::anyhow!("Ollama stream error occurred")),
+        }
+    }
+
+    Ok(full_response)
 }

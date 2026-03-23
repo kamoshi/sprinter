@@ -12,17 +12,7 @@ pub async fn get_models() -> Result<Vec<String>, String> {
 
 #[tauri::command]
 pub async fn init_db(app_handle: AppHandle, model: String) -> Result<(), String> {
-    // Check if already initialized, just set config and return if so
-    let conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
-    let mut stmt = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='state'").map_err(|e| e.to_string())?;
-    if stmt.exists([]).map_err(|e| e.to_string())? {
-        db::set_config(&conn, "model", &model).map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-    drop(stmt);
-    drop(conn);
-
-    db::init_db(&app_handle).map_err(|e| e.to_string())?;
+    // Schema setup and migrations run automatically inside get_conn.
     let conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
     db::set_config(&conn, "model", &model).map_err(|e| e.to_string())?;
     Ok(())
@@ -63,7 +53,7 @@ pub async fn sprint_start(app_handle: AppHandle) -> Result<SprintStartResponse, 
 }
 
 #[tauri::command]
-pub async fn sprint_wrap(app_handle: AppHandle) -> Result<SprintWrapResponse, String> {
+pub async fn sprint_wrap(app_handle: AppHandle, on_chunk: tauri::ipc::Channel<String>) -> Result<SprintWrapResponse, String> {
     let mut conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
     let sprint = db::get_active_sprint(&conn).map_err(|e| e.to_string())?
         .ok_or_else(|| "No active sprint to wrap.".to_string())?;
@@ -88,7 +78,7 @@ pub async fn sprint_wrap(app_handle: AppHandle) -> Result<SprintWrapResponse, St
     let from_date = start_date.split('T').next().unwrap_or(&start_date).to_string();
     let journal_entries = db::get_journal_entries_in_range(&conn, &from_date, &end_date).map_err(|e| e.to_string())?;
     
-    let report = ai::retrospective::generate(&app_handle, &start_date, &end_date, points_before, points_after, &goals, journal_entries)
+    let report = ai::retrospective::generate(&app_handle, &start_date, &end_date, points_before, points_after, &goals, journal_entries, on_chunk)
         .await.map_err(|e| e.to_string())?;
     
     let tx = conn.transaction().map_err(|e| e.to_string())?;
@@ -98,7 +88,7 @@ pub async fn sprint_wrap(app_handle: AppHandle) -> Result<SprintWrapResponse, St
     
     Ok(SprintWrapResponse {
         sprint_id: sprint.id,
-        report,
+        report: crate::markdown::to_html(&report),
     })
 }
 
@@ -135,7 +125,7 @@ pub async fn goal_add(app_handle: AppHandle, description: String, days: u32, sta
     
     Ok(GoalAddResponse {
         goal_id,
-        justification,
+        justification: crate::markdown::to_html(&justification),
         stake,
         new_balance: new_points,
     })
@@ -192,7 +182,7 @@ pub async fn goal_submit(app_handle: AppHandle, id: i64, evidence: String) -> Re
             db::log_event(&tx, "goal_accepted", Some(id), payout, "Goal accepted by auditor").map_err(|e| e.to_string())?;
             GoalSubmitResponse {
                 verdict: "PASS".to_string(),
-                justification,
+                justification: crate::markdown::to_html(&justification),
                 payout: Some(payout),
                 new_balance: new_points,
                 attempts,
@@ -205,7 +195,7 @@ pub async fn goal_submit(app_handle: AppHandle, id: i64, evidence: String) -> Re
                 db::log_event(&tx, "goal_failed", Some(id), 0, "Goal failed by auditor (max attempts reached)").map_err(|e| e.to_string())?;
                 GoalSubmitResponse {
                     verdict: "FAIL_MAX_ATTEMPTS".to_string(),
-                    justification,
+                    justification: crate::markdown::to_html(&justification),
                     payout: None,
                     new_balance: current_points,
                     attempts,
@@ -216,7 +206,7 @@ pub async fn goal_submit(app_handle: AppHandle, id: i64, evidence: String) -> Re
                 db::log_event(&tx, "goal_submission_rejected", Some(id), 0, "Submission rejected as fail").map_err(|e| e.to_string())?;
                 GoalSubmitResponse {
                     verdict: "FAIL_REJECTED".to_string(),
-                    justification,
+                    justification: crate::markdown::to_html(&justification),
                     payout: None,
                     new_balance: current_points,
                     attempts,
@@ -277,21 +267,29 @@ pub async fn chat_history(app_handle: AppHandle) -> Result<Vec<ChatMessage>, Str
     let conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
     let sprint = db::get_active_sprint(&conn).map_err(|e| e.to_string())?
         .ok_or_else(|| "No active sprint.".to_string())?;
-    
-    db::get_chat_history(&conn, sprint.id).map_err(|e| e.to_string())
+
+    let mut messages = db::get_chat_history(&conn, sprint.id).map_err(|e| e.to_string())?;
+    for msg in &mut messages {
+        if msg.role == "assistant" {
+            msg.content = crate::markdown::to_html(&msg.content);
+        }
+    }
+    Ok(messages)
 }
 
 #[tauri::command]
 pub async fn chat_message(
-    app_handle: AppHandle, 
+    app_handle: AppHandle,
     message: String,
     on_chunk: tauri::ipc::Channel<String>
-) -> Result<(), String> {
+) -> Result<String, String> {
     let conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
     let sprint = db::get_active_sprint(&conn).map_err(|e| e.to_string())?
         .ok_or_else(|| "No active sprint. Please start a sprint first to chat.".to_string())?;
-    
-    ai::chat::send_chat_message(&app_handle, sprint.id, &message, on_chunk).await.map_err(|e| e.to_string())
+
+    let full_markdown = ai::chat::send_chat_message(&app_handle, sprint.id, &message, on_chunk)
+        .await.map_err(|e| e.to_string())?;
+    Ok(crate::markdown::to_html(&full_markdown))
 }
 
 #[tauri::command]

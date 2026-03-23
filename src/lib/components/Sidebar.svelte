@@ -1,7 +1,7 @@
 <script lang="ts">
   let { activeTab = $bindable() } = $props<{ activeTab: string }>();
 
-  const tabs = ["Goals", "Chat", "Config"];
+  const tabs = ["Goals", "Journal", "Chat", "Config"];
 </script>
 
 <nav class="sidebar">

@@ -11,7 +11,7 @@ pub async fn send_chat_message(
     sprint_id: i64,
     user_message: &str,
     on_chunk: Channel<String>,
-) -> Result<()> {
+) -> Result<String> {
     let mut conn = db::get_conn(app_handle)?;
 
     // 1. Log user message
@@ -137,12 +137,11 @@ pub async fn send_chat_message(
 
     // 5. Log assistant response
     {
-        // Re-borrow conn if dropped
         let mut conn = db::get_conn(app_handle)?;
         let tx = conn.transaction()?;
         db::add_chat_message(&tx, sprint_id, "assistant", &full_response)?;
         tx.commit()?;
     }
 
-    Ok(())
+    Ok(full_response)
 }

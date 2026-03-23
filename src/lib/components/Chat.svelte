@@ -66,7 +66,10 @@
     };
 
     try {
-      await invoke("chat_message", { message: userMessage, onChunk });
+      const html: string = await invoke("chat_message", { message: userMessage, onChunk });
+      // Replace the raw streamed text with the rendered HTML
+      messages[assistantMessageIndex].content = html;
+      messages = [...messages];
     } catch (error) {
       console.error("Chat error:", error);
       statusMessage = `Error: ${error}`;
@@ -102,7 +105,11 @@
       <div class="message-row {msg.role}">
         <div class="message-bubble {msg.role}">
           <div class="message-role">{msg.role === 'user' ? 'You' : 'Coach'}</div>
-          <div class="message-content">{msg.content}</div>
+          {#if msg.role === 'assistant'}
+            <div class="message-content md">{@html msg.content}</div>
+          {:else}
+            <div class="message-content">{msg.content}</div>
+          {/if}
         </div>
       </div>
     {/each}
@@ -205,6 +212,81 @@
     word-break: break-word;
     font-size: 0.95rem;
   }
+
+  .message-content.md {
+    white-space: normal;
+  }
+
+  .message-content.md :global(p) { margin: 0.4em 0; }
+  .message-content.md :global(p:first-child) { margin-top: 0; }
+  .message-content.md :global(p:last-child) { margin-bottom: 0; }
+  .message-content.md :global(h1),
+  .message-content.md :global(h2),
+  .message-content.md :global(h3),
+  .message-content.md :global(h4) {
+    margin: 0.6em 0 0.3em;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #ffffff;
+  }
+  .message-content.md :global(h1) { font-size: 1.1rem; }
+  .message-content.md :global(h2) { font-size: 1rem; }
+  .message-content.md :global(h3),
+  .message-content.md :global(h4) { font-size: 0.95rem; }
+  .message-content.md :global(ul),
+  .message-content.md :global(ol) {
+    margin: 0.4em 0;
+    padding-left: 1.4em;
+  }
+  .message-content.md :global(li) { margin: 0.2em 0; }
+  .message-content.md :global(code) {
+    background-color: #1e1e1e;
+    border-radius: 3px;
+    padding: 0.1em 0.35em;
+    font-family: 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 0.875em;
+  }
+  .message-content.md :global(pre) {
+    background-color: #1e1e1e;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    margin: 0.5em 0;
+  }
+  .message-content.md :global(pre code) {
+    background: none;
+    padding: 0;
+    font-size: 0.85em;
+  }
+  .message-content.md :global(blockquote) {
+    border-left: 3px solid #444444;
+    margin: 0.5em 0;
+    padding: 0.2em 0.8em;
+    color: #aaaaaa;
+  }
+  .message-content.md :global(a) {
+    color: #4fc3f7;
+    text-decoration: none;
+  }
+  .message-content.md :global(a:hover) { text-decoration: underline; }
+  .message-content.md :global(hr) {
+    border: none;
+    border-top: 1px solid #333333;
+    margin: 0.6em 0;
+  }
+  .message-content.md :global(strong) { color: #ffffff; }
+  .message-content.md :global(table) {
+    border-collapse: collapse;
+    font-size: 0.875em;
+    margin: 0.5em 0;
+  }
+  .message-content.md :global(th),
+  .message-content.md :global(td) {
+    border: 1px solid #444444;
+    padding: 4px 10px;
+  }
+  .message-content.md :global(th) { background-color: #1e1e1e; }
 
   .input-area {
     padding: 16px 20px;
