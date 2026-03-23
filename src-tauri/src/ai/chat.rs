@@ -3,8 +3,15 @@ use anyhow::Result;
 use ollama_rs::{
     generation::chat::request::ChatMessageRequest, generation::chat::ChatMessage, Ollama,
 };
+use tauri::ipc::Channel;
+use tokio_stream::StreamExt;
 
-pub async fn send_chat_message(app_handle: &tauri::AppHandle, sprint_id: i64, user_message: &str) -> Result<String> {
+pub async fn send_chat_message(
+    app_handle: &tauri::AppHandle,
+    sprint_id: i64,
+    user_message: &str,
+    on_chunk: Channel<String>,
+) -> Result<()> {
     let mut conn = db::get_conn(app_handle)?;
 
     // 1. Log user message
@@ -112,15 +119,30 @@ pub async fn send_chat_message(app_handle: &tauri::AppHandle, sprint_id: i64, us
     let model = crate::db::get_model(app_handle)?;
     let req = ChatMessageRequest::new(model, messages);
 
-    let res = ollama.send_chat_messages(req).await?;
-    let response_content = res.message.content;
+    let mut stream = ollama.send_chat_messages_stream(req).await?;
+    let mut full_response = String::new();
+
+    while let Some(res) = stream.next().await {
+        match res {
+            Ok(chunk) => {
+                let content = chunk.message.content;
+                full_response.push_str(&content);
+                let _ = on_chunk.send(content);
+            }
+            Err(_) => {
+                return Err(anyhow::anyhow!("Ollama stream error occurred"));
+            }
+        }
+    }
 
     // 5. Log assistant response
     {
+        // Re-borrow conn if dropped
+        let mut conn = db::get_conn(app_handle)?;
         let tx = conn.transaction()?;
-        db::add_chat_message(&tx, sprint_id, "assistant", &response_content)?;
+        db::add_chat_message(&tx, sprint_id, "assistant", &full_response)?;
         tx.commit()?;
     }
 
-    Ok(response_content)
+    Ok(())
 }

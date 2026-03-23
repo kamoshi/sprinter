@@ -18,6 +18,7 @@ pub fn run() {
             commands::goal_submit,
             commands::goal_give_up,
             commands::goal_list,
+            commands::chat_history,
             commands::chat_message,
             commands::config_set_model,
             commands::config_set_strictness,

@@ -273,12 +273,25 @@ pub async fn goal_list(app_handle: AppHandle, scope: String) -> Result<Vec<Goal>
 }
 
 #[tauri::command]
-pub async fn chat_message(app_handle: AppHandle, message: String) -> Result<String, String> {
+pub async fn chat_history(app_handle: AppHandle) -> Result<Vec<ChatMessage>, String> {
+    let conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
+    let sprint = db::get_active_sprint(&conn).map_err(|e| e.to_string())?
+        .ok_or_else(|| "No active sprint.".to_string())?;
+    
+    db::get_chat_history(&conn, sprint.id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn chat_message(
+    app_handle: AppHandle, 
+    message: String,
+    on_chunk: tauri::ipc::Channel<String>
+) -> Result<(), String> {
     let conn = db::get_conn(&app_handle).map_err(|e| e.to_string())?;
     let sprint = db::get_active_sprint(&conn).map_err(|e| e.to_string())?
         .ok_or_else(|| "No active sprint. Please start a sprint first to chat.".to_string())?;
     
-    ai::chat::send_chat_message(&app_handle, sprint.id, &message).await.map_err(|e| e.to_string())
+    ai::chat::send_chat_message(&app_handle, sprint.id, &message, on_chunk).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
