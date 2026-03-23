@@ -3,7 +3,7 @@ name = "sprinter"
 version = "0.1.0"
 description = "A Tauri App"
 authors = ["you"]
-edition = "2021"
+edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -23,3 +23,11 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+rusqlite = { version = "0.31", features = ["bundled"] }
+ollama-rs = { version = "0.2.6", features = ["stream"] }
+tokio = { version = "1.50", features = ["full"] }
+chrono = { version = "0.4.38", features = ["serde"] }
+regex = "1.10"
+anyhow = "1.0"
+thiserror = "1.0"
+futures = "0.3"
